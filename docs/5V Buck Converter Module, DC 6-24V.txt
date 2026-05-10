@@ -1,0 +1,5 @@
+5V Buck Converter Module, DC 6-24V to 5V Voltage Regulator, Mini Power Supply, Suitable for 9V/12V/24V Conversion (5V-DC) Wide voltage compatibility applies to 6V - 24V input (compatible with 9V/12V/24V power supplies), stably outputting 5V. It can supply power to microcontrollers, sensors, etc., with a maximum current of up to 1.8A.
+Compact and Space - Saving with Ultra - Small Size: 17.5×12×4.5 mm. Easily fit into the narrow spaces of DIY, embedded or portable projects.
+Stable power supply with low ripple (< 30mV) and a switching frequency of 1MHz - 1.5MHz. It keeps the power supply clean and protects devices from voltage fluctuations.
+Load Protection Instructions For motors/servos (inductive loads), a diode and a capacitor must be added to prevent damage.
+5-Pack Great Value: Includes 5 Modules Ideal for hobbyists/makers to build multiple circuits or expand projects.
