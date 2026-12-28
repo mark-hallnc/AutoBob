@@ -2,6 +2,7 @@
 #include <WebServer.h>
 #include <DNSServer.h>
 #include <ESPmDNS.h>
+#include <esp_wifi.h>
 
 #include "config.h"
 #include "pins.h"
@@ -9,6 +10,8 @@
 #include "depth.h"
 #include "battery.h"
 #include "commands.h"
+#include "fleet.h"
+#include "identity.h"
 #include "ws_server.h"
 #include "web_ui.h"
 
@@ -22,10 +25,6 @@ static String serialLine;
 static unsigned long lastTelemetryMs = 0;
 static unsigned long lastLedMs = 0;
 static bool idleLedOn = false;
-
-static void usbLog(const char* line) {
-  Serial.println(line);
-}
 
 static void replySerial(const char* line) {
   Serial.println(line);
@@ -50,40 +49,44 @@ static void sendRedirectHome() {
 }
 
 static void handleNotFound() {
-  String host = server.hostHeader();
-  if (host.length() == 0 || host == AP_IP.toString() || host == String(AUTOBOB_HOSTNAME) + ".local") {
-    sendRedirectHome();
-    return;
-  }
   sendRedirectHome();
 }
 
 static void startAccessPoint() {
-  WiFi.mode(WIFI_AP);
+  // AP+STA keeps SoftAP, WebSockets, and ESP-NOW on one radio/channel.
+  WiFi.mode(WIFI_AP_STA);
   WiFi.setSleep(false);
+  identityBegin();
   WiFi.softAPConfig(AP_IP, AP_IP, AP_MASK);
 
   bool ok;
   if (strlen(WIFI_AP_PASSWORD) >= 8) {
-    ok = WiFi.softAP(WIFI_AP_SSID, WIFI_AP_PASSWORD, WIFI_AP_CHANNEL, 0, WIFI_AP_MAX_CLIENTS);
+    ok = WiFi.softAP(identitySsid(), WIFI_AP_PASSWORD, WIFI_AP_CHANNEL, 0, WIFI_AP_MAX_CLIENTS);
   } else {
-    ok = WiFi.softAP(WIFI_AP_SSID, nullptr, WIFI_AP_CHANNEL, 0, WIFI_AP_MAX_CLIENTS);
+    ok = WiFi.softAP(identitySsid(), nullptr, WIFI_AP_CHANNEL, 0, WIFI_AP_MAX_CLIENTS);
   }
+  esp_wifi_set_channel(WIFI_AP_CHANNEL, WIFI_SECOND_CHAN_NONE);
 
   Serial.print("Wi-Fi AP ");
-  Serial.print(WIFI_AP_SSID);
+  Serial.print(identitySsid());
   Serial.println(ok ? " started" : " FAILED");
+  Serial.print("Unit ID ");
+  Serial.print(identityId());
+  Serial.print(" name ");
+  Serial.println(identityName());
   Serial.print("Open http://");
   Serial.println(AP_IP);
   Serial.print("or http://");
-  Serial.print(AUTOBOB_HOSTNAME);
+  Serial.print(identityHostname());
   Serial.println(".local");
 }
 
 static void startMdns() {
-  if (MDNS.begin(AUTOBOB_HOSTNAME)) {
+  if (MDNS.begin(identityHostname())) {
     MDNS.addService("http", "tcp", HTTP_PORT);
-    Serial.println("mDNS: http://autobob.local");
+    Serial.print("mDNS: http://");
+    Serial.print(identityHostname());
+    Serial.println(".local");
   } else {
     Serial.println("mDNS failed to start");
   }
@@ -112,7 +115,7 @@ static void handleSerial() {
     if (c == '\n') {
       commandsHandle(serialLine.c_str(), CMD_SRC_SERIAL, replySerial);
       serialLine = "";
-    } else if (c != '\r' && serialLine.length() < 64) {
+    } else if (c != '\r' && serialLine.length() < 80) {
       serialLine += c;
     }
   }
@@ -126,7 +129,7 @@ static void onWsMessage(uint8_t clientId, const char* msg) {
 static void onWsConnect(uint8_t clientId) {
   Serial.print("WebSocket client connected: ");
   Serial.println(clientId);
-  char telemetry[192];
+  char telemetry[1024];
   commandsFormatTelemetry(telemetry, sizeof(telemetry));
   wsSend(clientId, telemetry);
 }
@@ -143,7 +146,7 @@ static void publishTelemetry() {
   if (now - lastTelemetryMs < TELEMETRY_INTERVAL_MS) return;
   lastTelemetryMs = now;
   if (wsClientCount() == 0) return;
-  char telemetry[192];
+  char telemetry[1024];
   commandsFormatTelemetry(telemetry, sizeof(telemetry));
   wsBroadcast(telemetry);
 }
@@ -173,12 +176,13 @@ void setup() {
   Serial.println("AutoBob ESP32 Wi-Fi firmware");
   Serial.print("Depth source: ");
   Serial.println(depthSourceName());
-  Serial.println("Commands: UP, DOWN, STOP, STATUS, CALIBRATE");
+  Serial.println("Commands: UP, DOWN, STOP, STATUS, CALIBRATE, RENAME, ALL_STOP");
 
   startAccessPoint();
   dnsServer.start(53, "*", AP_IP);
   startMdns();
   startHttp();
+  fleetBegin();
 
   wsOnMessage(onWsMessage);
   wsOnConnect(onWsConnect);
@@ -195,6 +199,7 @@ void loop() {
   handleSerial();
   depthUpdate();
   batteryUpdate();
+  fleetLoop();
   commandsWatchdog();
   publishTelemetry();
   updateIdleLed();

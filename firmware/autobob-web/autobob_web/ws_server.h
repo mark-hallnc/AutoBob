@@ -3,7 +3,7 @@
 #include <Arduino.h>
 
 static const uint8_t WS_MAX_CLIENTS = 4;
-static const size_t WS_MAX_PAYLOAD = 192;
+static const size_t WS_MAX_PAYLOAD = 1024;
 
 typedef void (*WsMessageHandler)(uint8_t clientId, const char* msg);
 typedef void (*WsEventHandler)(uint8_t clientId);

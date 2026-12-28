@@ -23,13 +23,17 @@
 #endif
 
 // -------------------- Wi-Fi Access Point --------------------
-#define WIFI_AP_SSID "AutoBob"
+// Default SSID is unique per unit: AutoBob-A3F1 (last 4 hex digits of the MAC).
+// Set WIFI_AP_SSID_OVERRIDE to a fixed name only if you want every unit identical.
+#define WIFI_AP_SSID_PREFIX "AutoBob"
+#define WIFI_AP_SSID_OVERRIDE ""
 // Empty password = open network (easiest on a boat). Use 8+ chars for WPA2.
 #define WIFI_AP_PASSWORD ""
-#define WIFI_AP_CHANNEL 6
+// SoftAP and ESP-NOW must share this fixed 2.4 GHz channel.
+#define WIFI_AP_CHANNEL 1
 #define WIFI_AP_MAX_CLIENTS 4
 
-#define AUTOBOB_HOSTNAME "autobob"
+#define AUTOBOB_HOSTNAME_PREFIX "autobob"
 #define AUTOBOB_AP_IP_A 192
 #define AUTOBOB_AP_IP_B 168
 #define AUTOBOB_AP_IP_C 4
@@ -69,3 +73,11 @@ static const bool STATUS_LED_ACTIVE_HIGH = true;
 
 // -------------------- Telemetry --------------------
 static const unsigned long TELEMETRY_INTERVAL_MS = 200;
+
+// -------------------- ESP-NOW fleet --------------------
+static const uint8_t FLEET_MAX_PEERS = 8;
+static const unsigned long FLEET_BEACON_MS = 400;
+static const unsigned long FLEET_STALE_MS = 2500;
+static const unsigned long FLEET_FORGET_MS = 15000;
+static const uint8_t FLEET_NAME_MAX = 16;
+static const uint8_t FLEET_ID_LEN = 4;
