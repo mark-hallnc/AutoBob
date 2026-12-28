@@ -83,7 +83,16 @@ test("firmware sources keep the prototype command set and watchdog", () => {
   assert.match(config, /WIFI_AP_CHANNEL 1/);
   assert.match(config, /WIFI_AP_SSID_PREFIX/);
   assert.match(pins, /AUTOBOB_BOARD_XIAO_ESP32C3/);
-  assert.match(pins, /MOTOR_IN1_PIN/);
+  assert.match(pins, /MOTOR_IN1_PIN = 4/);
+  assert.match(pins, /MOTOR_IN2_PIN = 5/);
+  assert.match(pins, /MOTOR_NSLEEP_PIN = 9/);
+  assert.match(pins, /MOTOR_NFAULT_PIN = 8/);
+  assert.match(pins, /I2C_SDA_PIN = 6/);
+  assert.match(pins, /I2C_SCL_PIN = 2/);
+  assert.match(pins, /LED_R_PIN = 7/);
+  assert.match(pins, /LED_G_PIN = 20/);
+  assert.match(pins, /LED_B_PIN = 10/);
+  assert.match(pins, /BATTERY_ADC_PIN = 3/);
   assert.match(pins, /strapping/i);
 });
 

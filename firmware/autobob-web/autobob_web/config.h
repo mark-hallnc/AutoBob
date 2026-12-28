@@ -61,7 +61,7 @@ static const unsigned long ENCODER_RETRY_MS = 2000;
 
 // -------------------- Battery ADC --------------------
 // Voltage divider ratio: Vbat = Vadc * BATTERY_DIVIDER_RATIO
-// Example: two equal resistors (e.g. 200k / 200k) => 2.0
+// V16 carrier uses a 100k/100k divider on VBAT_SENSE => 2.0
 static const float BATTERY_DIVIDER_RATIO = 2.0f;
 static const unsigned long BATTERY_POLL_MS = 1000;
 static const int BATTERY_ADC_SAMPLES = 16;

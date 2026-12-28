@@ -44,24 +44,32 @@ firmware/autobob-web/
 
 Arduino IDE users only need `autobob_web/autobob_web.ino`. The HTML/CSS/JS is already compiled into `web_ui.h`, so a single Upload is enough. No LittleFS upload step is required.
 
-## Hardware hookup (XIAO ESP32C3 defaults)
+## Hardware hookup (XIAO ESP32C3 + V16 rev 3.0a carrier)
 
-Edit `autobob_web/pins.h` when the V16 carrier PCB pinout is locked.
+These defaults match the approved V16 rev 3.0a bare through-hole DIY carrier for the Seeed Studio XIAO ESP32C3. The classic ESP32 DevKit pin map in `pins.h` is unchanged for bench testing.
 
-| Function | XIAO pin | GPIO | Notes |
+| XIAO pin | GPIO | Carrier net | Notes |
 | --- | --- | --- | --- |
-| DRV8833 IN1 | D2 | GPIO4 | Motor direction |
-| DRV8833 IN2 | D3 | GPIO5 | Motor direction |
-| DRV8833 nSLEEP | D10 | GPIO10 | Optional. Set to `-1` if the module pull-up stays in place |
-| Status LED | D6 | GPIO21 | External LED + ~150 Ω to GND. This board has no user `LED_BUILTIN` |
-| AS5600 SDA | D4 | GPIO6 | Optional I2C encoder |
-| AS5600 SCL | D5 | GPIO7 | Optional I2C encoder |
-| Battery ADC | D1 / A1 | GPIO3 | Optional divider midpoint. ADC1, not a strapping pin |
+| D0 | GPIO2 | `I2C_SCL` | AS5600 clock. Strapping pin; the I2C pull-up keeps it HIGH at reset |
+| D1 / A1 | GPIO3 | `VBAT_SENSE` | ADC1 battery sense, 100k/100k divider |
+| D2 | GPIO4 | `AIN1` | Pololu #2130 DRV8833 |
+| D3 | GPIO5 | `AIN2` | Pololu #2130 DRV8833 |
+| D4 | GPIO6 | `I2C_SDA` | AS5600 data |
+| D5 | GPIO7 | `LED_R` | Active-LOW, common anode on VSYS |
+| D6 | GPIO21 | spare | Unused |
+| D7 | GPIO20 | `LED_G` | Active-LOW |
+| D8 | GPIO8 | `nFAULT` | DRV8833 fault, active-LOW. Strapping pin; healthy `nFAULT` is HIGH |
+| D9 | GPIO9 | `nSLEEP` | DRV8833 sleep. BOOT pin; Pololu #2130 has an onboard 47k pull-up |
+| D10 | GPIO10 | `LED_B` | Active-LOW |
 
-Leave these XIAO pins unused unless you have a specific reason:
+LED behavior on the carrier:
 
-- **D0 / GPIO2**, **D8 / GPIO8**, **D9 / GPIO9** are strapping / BOOT pins. A peripheral that pulls them at reset can prevent boot or flashing.
-- **D3 / GPIO5** is ADC2. It is fine as a digital motor pin, but do not use it for battery ADC while Wi-Fi is on.
+- Idle: blue heartbeat
+- UP: green
+- DOWN: blue
+- `nFAULT` asserted: red, and the motor is stopped
+
+**D3 / GPIO5** is ADC2. It is fine as a digital motor pin, but do not use it for battery ADC while Wi-Fi is on.
 
 Power the DRV8833 motor supply from the motor battery / buck converter, not from the XIAO 3V3 pin. Share GND between the XIAO, driver, and supply.
 
@@ -84,7 +92,7 @@ If the encoder is detected, depth is counted from magnet angle and `FEET_PER_REV
 
 ### Battery voltage
 
-The XIAO ESP32C3 has no factory battery-sense pin. To show pack voltage, add a divider (Seeed forum examples use two 200 kΩ resistors) and feed the midpoint to `BATTERY_ADC_PIN`. Default firmware uses **D1/A1** instead of A0 so the divider cannot disturb the GPIO2 strapping pin. If no divider is attached, STATUS reports `BAT: n/a`.
+The V16 carrier feeds `VBAT_SENSE` from a 100k/100k divider into **D1/A1**. Firmware uses `BATTERY_DIVIDER_RATIO = 2.0`. If no divider is attached, STATUS reports `BAT: n/a`.
 
 ## Arduino IDE flash steps
 

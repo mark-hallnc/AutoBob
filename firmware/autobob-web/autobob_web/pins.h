@@ -7,37 +7,47 @@
 // after you pick the matching board.
 //
 // Set a pin to -1 to disable that optional function.
-//
-// After the V16 carrier PCB pinout is locked, edit only this file.
 
 #if defined(AUTOBOB_BOARD_XIAO_ESP32C3)
 
-// Seeed Studio XIAO ESP32C3
+// Seeed Studio XIAO ESP32C3 on the V16 rev 3.0a through-hole DIY carrier.
 // Header labels vs GPIO:
 //   D0=GPIO2  D1=GPIO3  D2=GPIO4  D3=GPIO5  D4=GPIO6  D5=GPIO7
 //   D6=GPIO21 D7=GPIO20 D8=GPIO8  D9=GPIO9  D10=GPIO10
 //
-// Strapping / boot pins — do not use for motor, encoder, or LED:
-//   D0 / GPIO2  strapping (must not be pulled LOW at reset)
-//   D8 / GPIO8  strapping (must be HIGH for download boot)
-//   D9 / GPIO9  BOOT button
+// Locked carrier map:
+//   D0  GPIO2   I2C_SCL     AS5600. Strapping pin; SCL is pulled up at reset.
+//   D1  GPIO3   VBAT_SENSE  ADC1, 100k/100k battery divider
+//   D2  GPIO4   AIN1        Pololu #2130 DRV8833
+//   D3  GPIO5   AIN2        Pololu #2130 DRV8833
+//   D4  GPIO6   I2C_SDA     AS5600
+//   D5  GPIO7   LED_R       active-LOW, common anode on VSYS
+//   D6  GPIO21  spare
+//   D7  GPIO20  LED_G       active-LOW
+//   D8  GPIO8   nFAULT      DRV8833, active-LOW. Strapping pin; nFAULT is high when healthy.
+//   D9  GPIO9   nSLEEP      DRV8833. BOOT pin; Pololu #2130 has an onboard 47k pull-up.
+//   D10 GPIO10  LED_B       active-LOW
 //
 // ADC: use ADC1 only while Wi-Fi is on (D0/A0, D1/A1, D2/A2).
 // D3/GPIO5 is ADC2 and is unreliable with Wi-Fi enabled.
-// There is no user LED_BUILTIN on this board; wire an external LED to STATUS_LED_PIN.
+// There is no user LED_BUILTIN on this board.
 
-static const int MOTOR_IN1_PIN = 4;     // D2  -> DRV8833 IN1
-static const int MOTOR_IN2_PIN = 5;     // D3  -> DRV8833 IN2
-static const int MOTOR_NSLEEP_PIN = 10; // D10 -> DRV8833 nSLEEP (optional, -1 if the module pull-up is left in place)
+static const int MOTOR_IN1_PIN = 4;     // D2  -> DRV8833 AIN1
+static const int MOTOR_IN2_PIN = 5;     // D3  -> DRV8833 AIN2
+static const int MOTOR_NSLEEP_PIN = 9;  // D9  -> DRV8833 nSLEEP
+static const int MOTOR_NFAULT_PIN = 8;  // D8  -> DRV8833 nFAULT, active-LOW
 
-static const int STATUS_LED_PIN = 21;   // D6  -> status LED + ~150 ohm resistor to GND
+static const int LED_R_PIN = 7;         // D5  -> LED_R, active-LOW
+static const int LED_G_PIN = 20;        // D7  -> LED_G, active-LOW
+static const int LED_B_PIN = 10;        // D10 -> LED_B, active-LOW
+static const int STATUS_LED_PIN = -1;   // D6 / GPIO21 is spare on this carrier
 
 static const int I2C_SDA_PIN = 6;       // D4  -> AS5600 SDA
-static const int I2C_SCL_PIN = 7;       // D5  -> AS5600 SCL
+static const int I2C_SCL_PIN = 2;       // D0  -> AS5600 SCL
 
-// D1/A1 is ADC1 and is not a strapping pin. Seeed's battery example uses A0/D0,
-// but D0 is GPIO2 (strapping). Prefer D1 unless your carrier PCB says otherwise.
-static const int BATTERY_ADC_PIN = 3;   // D1/A1 -> battery divider midpoint (optional)
+static const int BATTERY_ADC_PIN = 3;   // D1/A1 -> VBAT_SENSE, 100k/100k divider
+
+static const int SPARE_PIN = 21;        // D6 spare
 
 #elif defined(AUTOBOB_BOARD_ESP32_DEVKIT)
 
@@ -45,13 +55,19 @@ static const int BATTERY_ADC_PIN = 3;   // D1/A1 -> battery divider midpoint (op
 static const int MOTOR_IN1_PIN = 18;
 static const int MOTOR_IN2_PIN = 19;
 static const int MOTOR_NSLEEP_PIN = -1;
+static const int MOTOR_NFAULT_PIN = -1;
 
+static const int LED_R_PIN = -1;
+static const int LED_G_PIN = -1;
+static const int LED_B_PIN = -1;
 static const int STATUS_LED_PIN = 21;
 
 static const int I2C_SDA_PIN = 32;
 static const int I2C_SCL_PIN = 33;
 
 static const int BATTERY_ADC_PIN = 34;  // input-only ADC pin on many DevKit boards
+
+static const int SPARE_PIN = -1;
 
 #endif
 

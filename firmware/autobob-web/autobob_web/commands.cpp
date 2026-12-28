@@ -72,12 +72,13 @@ void commandsFormatStatus(char* out, size_t outSize) {
   } else {
     snprintf(bat, sizeof(bat), "n/a");
   }
-  snprintf(out, outSize, "STATUS: %s DEPTH: %.1f ft SRC: %s ENC: %s BAT: %s WS: %u ID: %s NAME: %s FLEET: %u",
+  snprintf(out, outSize, "STATUS: %s DEPTH: %.1f ft SRC: %s ENC: %s BAT: %s FAULT: %s WS: %u ID: %s NAME: %s FLEET: %u",
            motorStateName(),
            depthFeet(),
            depthSourceName(),
            depthEncoderPresent() ? "YES" : "NO",
            bat,
+           motorFault() ? "YES" : "NO",
            (unsigned)wsClientCount(),
            identityId(),
            identityName(),

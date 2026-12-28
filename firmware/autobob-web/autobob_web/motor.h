@@ -15,4 +15,6 @@ void motorStop();
 MotorState motorState();
 const char* motorStateName();
 bool motorIsRunning();
+bool motorFault();
+void motorPollFault();
 void motorSetLed(bool on);

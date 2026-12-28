@@ -199,6 +199,7 @@ void loop() {
   handleSerial();
   depthUpdate();
   batteryUpdate();
+  motorPollFault();
   fleetLoop();
   commandsWatchdog();
   publishTelemetry();
