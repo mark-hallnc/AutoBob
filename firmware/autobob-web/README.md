@@ -1,0 +1,194 @@
+# AutoBob Wi-Fi Web UI (XIAO ESP32C3)
+
+Self-contained firmware that turns a **Seeed Studio XIAO ESP32C3** into an offline boat controller for AutoBob.
+
+The ESP32 hosts its own Wi-Fi access point and a mobile-first web page. iPhone and Android users open the page in Safari or Chrome. No app-store install is required, and the system works with no internet.
+
+The older Bluetooth Classic prototype remains in `android/` and `arduino/` for reference. This firmware lives only in `firmware/autobob-web/`.
+
+## What you get
+
+- Wi-Fi AP named `AutoBob`
+- Captive portal that redirects phones to `http://192.168.4.1`
+- mDNS name `http://autobob.local`
+- Dark, hold-to-run web UI with depth, calibrate, UP, DOWN, STOP, STATUS, and a response log
+- WebSocket motor control on port 81
+- 150 ms keep-alives while a button is held
+- Immediate `STOP` on release, finger slip, screen lock, page hide, or WebSocket disconnect
+- 500 ms firmware watchdog if keep-alives stop
+- USB Serial Monitor commands: `UP`, `DOWN`, `STOP`, `STATUS`, `CALIBRATE`
+- DRV8833 motor outputs, optional `nSLEEP`, status LED, optional AS5600 depth encoder, optional battery ADC
+- Time-based depth fallback (`FEET_PER_SECOND`) when no AS5600 is attached, so a bare XIAO can be bench-tested
+
+## Folder layout
+
+```
+firmware/autobob-web/
+  README.md
+  platformio.ini
+  web/index.html              # editable UI source
+  scripts/embed_ui.py         # regenerates the PROGMEM header
+  autobob_web/
+    autobob_web.ino           # Arduino IDE entry point
+    config.h                  # Wi-Fi, timeouts, depth, battery
+    pins.h                    # all hardware pins
+    web_ui.h                  # UI embedded in flash (already generated)
+    ...
+```
+
+Arduino IDE users only need `autobob_web/autobob_web.ino`. The HTML/CSS/JS is already compiled into `web_ui.h`, so a single Upload is enough. No LittleFS upload step is required.
+
+## Hardware hookup (XIAO ESP32C3 defaults)
+
+Edit `autobob_web/pins.h` when the V16 carrier PCB pinout is locked.
+
+| Function | XIAO pin | GPIO | Notes |
+| --- | --- | --- | --- |
+| DRV8833 IN1 | D2 | GPIO4 | Motor direction |
+| DRV8833 IN2 | D3 | GPIO5 | Motor direction |
+| DRV8833 nSLEEP | D10 | GPIO10 | Optional. Set to `-1` if the module pull-up stays in place |
+| Status LED | D6 | GPIO21 | External LED + ~150 Ω to GND. This board has no user `LED_BUILTIN` |
+| AS5600 SDA | D4 | GPIO6 | Optional I2C encoder |
+| AS5600 SCL | D5 | GPIO7 | Optional I2C encoder |
+| Battery ADC | D1 / A1 | GPIO3 | Optional divider midpoint. ADC1, not a strapping pin |
+
+Leave these XIAO pins unused unless you have a specific reason:
+
+- **D0 / GPIO2**, **D8 / GPIO8**, **D9 / GPIO9** are strapping / BOOT pins. A peripheral that pulls them at reset can prevent boot or flashing.
+- **D3 / GPIO5** is ADC2. It is fine as a digital motor pin, but do not use it for battery ADC while Wi-Fi is on.
+
+Power the DRV8833 motor supply from the motor battery / buck converter, not from the XIAO 3V3 pin. Share GND between the XIAO, driver, and supply.
+
+### Bare-board bench test
+
+A stock XIAO ESP32C3 with only USB power is enough to:
+
+1. Flash the firmware
+2. Join the `AutoBob` Wi-Fi network
+3. Open the web UI
+4. Watch Serial Monitor at 115200 baud
+
+The motor pins will toggle even if no DRV8833 is attached. Depth uses the time estimate until an AS5600 answers on I2C.
+
+### AS5600 depth
+
+If the encoder is detected, depth is counted from magnet angle and `FEET_PER_REVOLUTION` in `config.h`. Measure your spool and update that constant. If the encoder is missing or unplugged, firmware falls back to `FEET_PER_SECOND`.
+
+`CALIBRATE` / `ZERO` sets the current position to 0.0 ft.
+
+### Battery voltage
+
+The XIAO ESP32C3 has no factory battery-sense pin. To show pack voltage, add a divider (Seeed forum examples use two 200 kΩ resistors) and feed the midpoint to `BATTERY_ADC_PIN`. Default firmware uses **D1/A1** instead of A0 so the divider cannot disturb the GPIO2 strapping pin. If no divider is attached, STATUS reports `BAT: n/a`.
+
+## Arduino IDE flash steps
+
+1. Install [Arduino IDE](https://www.arduino.cc/en/software).
+2. Open **File → Preferences** and add this Boards Manager URL:  
+   `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
+3. Open **Tools → Board → Boards Manager**, search for `esp32`, and install **esp32 by Espressif**.
+4. Open `firmware/autobob-web/autobob_web/autobob_web.ino`.
+5. Select **Tools → Board → ESP32 Arduino → XIAO_ESP32C3**.
+6. Select the USB port. On many machines the XIAO enumerates as a USB CDC serial device.
+7. Click **Upload**. If upload does not start, hold **BOOT**, tap **RESET**, release **BOOT**, then upload again.
+8. Open Serial Monitor at **115200** baud. You should see the AP start and `AutoBob ready`.
+
+No extra Arduino libraries are required. Wi-Fi, WebServer, DNSServer, ESPmDNS, and Wire all ship with the ESP32 board package.
+
+## PlatformIO flash steps
+
+```bash
+cd firmware/autobob-web
+pio run -e seeed_xiao_esp32c3 -t upload
+pio device monitor -b 115200
+```
+
+A classic ESP32 DevKit build is also available:
+
+```bash
+pio run -e esp32dev -t upload
+```
+
+That environment defines `AUTOBOB_FORCE_DEVKIT` and uses the prototype DevKit pin map in `pins.h`.
+
+## Connect from iPhone or Android
+
+1. Power the XIAO from USB, a 3.7 V cell on the BAT pads, or the boat 5 V rail.
+2. On the phone, join Wi-Fi network **AutoBob**. The default firmware leaves the AP open so a boat phone can join quickly. To require a password, set `WIFI_AP_PASSWORD` in `config.h` to 8 or more characters and reflash.
+3. Many phones open the AutoBob page automatically through the captive portal. If they do not, open Safari or Chrome and go to:
+   - `http://192.168.4.1`
+   - or `http://autobob.local`
+4. Optional: use **Add to Home Screen** so AutoBob opens like a full-screen web app.
+5. Wait for the badge to show **Connected**.
+6. Hold **UP** or **DOWN** to run the motor. Release to stop. Use the red **STOP** button at any time.
+
+The phone will usually warn that the AutoBob network has no internet. Stay connected to `AutoBob` anyway. Cellular data can remain on, but the control page itself is served only by the ESP32.
+
+### iPhone notes
+
+- If iOS opens a captive-portal sheet, use that page, then optionally Add to Home Screen.
+- If the sheet disappears, open Safari and type `http://192.168.4.1`.
+- Keep the AutoBob tab in the foreground while jogging the motor. Locking the phone or switching apps sends `STOP`.
+
+### Android notes
+
+- If Chrome says the network has no internet, tap the notification and choose to stay connected.
+- Then open `http://192.168.4.1`.
+
+## Using the web UI
+
+- **Depth** is shown in feet. The subtitle reports encoder vs time estimate, motor state, and battery voltage when available.
+- **Calibrate / Zero** zeros depth on the ESP32.
+- **UP** and **DOWN** are hold-to-run. The page repeats the command every 150 ms while the button is held.
+- Releasing the button, sliding off it, cancelling the pointer, losing capture, switching apps, or locking the screen sends `STOP`.
+- **STOP** always halts the motor.
+- **STATUS** asks the firmware for motor, depth, encoder, battery, and client count.
+- The connection badge shows Connected, Reconnecting, or Disconnected.
+- The response log is collapsible on a phone.
+
+## Safety behavior
+
+| Event | Result |
+| --- | --- |
+| Finger released from UP/DOWN | UI sends `STOP` immediately |
+| Pointer cancel / lost capture / window blur / screen lock | UI sends `STOP` |
+| Phone leaves Wi-Fi or WebSocket drops | Firmware stops the motor immediately |
+| Keep-alives stop while a WebSocket move is active | Firmware stops the motor after 500 ms |
+| USB Serial `UP` / `DOWN` | Motor latches until `STOP` so bench tests are practical |
+
+The Serial latch is only for USB debugging. Phone control always uses keep-alives plus the watchdog.
+
+## USB Serial commands
+
+Open Serial Monitor at 115200 and send a command followed by Enter:
+
+- `UP`
+- `DOWN`
+- `STOP`
+- `STATUS`
+- `CALIBRATE` (also `ZERO` or `RESET_DEPTH`)
+- `HELP`
+
+## Changing boards or pins
+
+1. Open `autobob_web/pins.h`.
+2. Keep `AUTOBOB_BOARD_XIAO_ESP32C3` for the Seeed board, or switch `config.h` to `AUTOBOB_BOARD_ESP32_DEVKIT`.
+3. Change only the pin constants. Use `-1` to disable an optional pin.
+4. Reflash.
+
+## Regenerating the embedded UI
+
+If you edit `web/index.html`, refresh the PROGMEM header before flashing:
+
+```bash
+python3 firmware/autobob-web/scripts/embed_ui.py
+```
+
+Then upload again. The committed `web_ui.h` is what Arduino IDE compiles.
+
+## Local checks used while developing this firmware
+
+```bash
+python3 firmware/autobob-web/scripts/embed_ui.py
+node --test firmware/autobob-web/test/ui_assets.test.mjs
+arduino-cli compile --fqbn esp32:esp32:XIAO_ESP32C3 firmware/autobob-web/autobob_web
+```

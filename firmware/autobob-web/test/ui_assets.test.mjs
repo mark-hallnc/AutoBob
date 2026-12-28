@@ -1,0 +1,79 @@
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+import test from "node:test";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const html = fs.readFileSync(path.join(root, "web", "index.html"), "utf8");
+const header = fs.readFileSync(path.join(root, "autobob_web", "web_ui.h"), "utf8");
+
+function extractScript(source) {
+  const match = source.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(match, "UI must include an inline script");
+  return match[1];
+}
+
+test("mobile viewport and home-screen meta tags are present", () => {
+  assert.match(html, /user-scalable=no/);
+  assert.match(html, /viewport-fit=cover/);
+  assert.match(html, /apple-mobile-web-app-capable/);
+  assert.match(html, /mobile-web-app-capable/);
+  assert.match(html, /touch-action:\s*manipulation/);
+});
+
+test("required controls exist", () => {
+  for (const id of ["depth", "btnCalibrate", "btnUp", "btnDown", "btnStop", "btnStatus", "badge", "log"]) {
+    assert.match(html, new RegExp(`id="${id}"`));
+  }
+  assert.match(html, />Calibrate \/ Zero</);
+  assert.match(html, />STOP</);
+  assert.match(html, />STATUS</);
+});
+
+test("hold-to-run safety handlers are wired", () => {
+  const js = extractScript(html);
+  for (const token of [
+    "pointerdown",
+    "pointerup",
+    "pointercancel",
+    "lostpointercapture",
+    "visibilitychange",
+    "pagehide",
+    "blur",
+    "KEEP_ALIVE_MS = 150",
+    "STOP",
+    "WebSocket",
+    ":81/",
+  ]) {
+    assert.ok(js.includes(token), `missing safety/control token: ${token}`);
+  }
+});
+
+test("inline UI script parses", () => {
+  const js = extractScript(html);
+  assert.doesNotThrow(() => new vm.Script(js, { filename: "autobob-ui.js" }));
+});
+
+test("PROGMEM header embeds the same UI", () => {
+  assert.match(header, /INDEX_HTML\[\] PROGMEM/);
+  assert.match(header, /user-scalable=no/);
+  assert.match(header, /lostpointercapture/);
+  assert.ok(header.includes("<title>AutoBob</title>"));
+});
+
+test("firmware sources keep the prototype command set and watchdog", () => {
+  const commands = fs.readFileSync(path.join(root, "autobob_web", "commands.cpp"), "utf8");
+  const config = fs.readFileSync(path.join(root, "autobob_web", "config.h"), "utf8");
+  const pins = fs.readFileSync(path.join(root, "autobob_web", "pins.h"), "utf8");
+  assert.match(commands, /"UP"/);
+  assert.match(commands, /"DOWN"/);
+  assert.match(commands, /"STOP"/);
+  assert.match(commands, /"STATUS"/);
+  assert.match(commands, /"CALIBRATE"/);
+  assert.match(config, /COMMAND_TIMEOUT_MS = 500/);
+  assert.match(pins, /AUTOBOB_BOARD_XIAO_ESP32C3/);
+  assert.match(pins, /MOTOR_IN1_PIN/);
+  assert.match(pins, /strapping/i);
+});
